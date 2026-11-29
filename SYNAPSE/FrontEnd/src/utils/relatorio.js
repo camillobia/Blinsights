@@ -52,14 +52,22 @@ export function nomeRelatorio(arquivo) {
   return `relatorio-${base || 'planilha'}.csv`
 }
 
-/** Faz o navegador baixar um texto como arquivo. */
+/**
+ * Faz o navegador baixar um texto como arquivo.
+ * O endereço temporário (blob) só é liberado depois de alguns segundos: se for liberado logo
+ * após o clique, Edge e Firefox cancelam o download.
+ */
 export function baixarArquivo(nome, conteudo, tipo = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }))
   const link = document.createElement('a')
   link.href = url
   link.download = nome
+  link.rel = 'noopener'
+  link.style.display = 'none'
   document.body.appendChild(link)
   link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
+  setTimeout(() => {
+    link.remove()
+    URL.revokeObjectURL(url)
+  }, 10000)
 }

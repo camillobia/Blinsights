@@ -478,6 +478,7 @@
               v-for="action in actions"
               :key="action.label"
               :disabled="!action.active"
+              :title="action.active ? '' : action.dica"
               @click="action.onClick"
               class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium mb-1.5 text-left transition-all"
               :style="{
@@ -502,6 +503,15 @@
 
               {{ action.label }}
             </button>
+
+            <p
+              v-if="avisoExportacao"
+              role="status"
+              class="mt-2 px-3 text-xs"
+              :style="{ color: avisoExportacao.erro ? '#E33838' : GREEN }"
+            >
+              {{ avisoExportacao.texto }}
+            </p>
           </div>
         </div>
       </div>
@@ -620,6 +630,7 @@ const actions = computed(() => [
     label: 'Ver dashboard',
     icon: 'M9 19v-6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2zm0 0V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v10m-6 0a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2m0 0V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z',
     active: processed.value,
+    dica: 'Disponível depois que o servidor processar a planilha',
     onClick: () => {
       if (processed.value) {
         router.push('/sidebar/dashboard')
@@ -631,20 +642,30 @@ const actions = computed(() => [
     icon: 'M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4',
     // Disponível assim que a planilha foi lida, mesmo que o servidor tenha recusado o envio.
     active: !loading.value && uploadStore.totalLinhas > 0,
+    dica: 'Envie uma planilha para liberar o relatório',
     onClick: exportarRelatorio
   }
 ])
 
+const avisoExportacao = ref(null)
+
 // Baixa o relatório de validação (resumo + todas as ocorrências) em CSV.
 function exportarRelatorio() {
   if (loading.value || !uploadStore.totalLinhas) return
-  const conteudo = gerarCsvRelatorio(uploadStore.erros, {
-    arquivo: uploadStore.nomeArquivo,
-    totalLinhas: uploadStore.totalLinhas,
-    validos: uploadStore.registrosValidos,
-    comErro: uploadStore.registrosComErro
-  })
-  baixarArquivo(nomeRelatorio(uploadStore.nomeArquivo), conteudo)
+  try {
+    const nome = nomeRelatorio(uploadStore.nomeArquivo)
+    const conteudo = gerarCsvRelatorio(uploadStore.erros, {
+      arquivo: uploadStore.nomeArquivo,
+      totalLinhas: uploadStore.totalLinhas,
+      validos: uploadStore.registrosValidos,
+      comErro: uploadStore.registrosComErro
+    })
+    baixarArquivo(nome, conteudo)
+    avisoExportacao.value = { texto: `Relatório baixado: ${nome} (veja a pasta Downloads).` }
+  } catch (falha) {
+    console.error('Erro ao exportar o relatório:', falha)
+    avisoExportacao.value = { erro: true, texto: 'Não foi possível gerar o relatório. Tente novamente.' }
+  }
 }
 
 // Formata as células da prévia: datas do Excel em dd/mm/aaaa e faturamento em reais.
@@ -707,6 +728,7 @@ async function handleFile(selectedFile) {
   // Limpa mensagens da tentativa anterior.
   uploadStore.erroBackend = ''
   uploadStore.clientesValidados = []
+  avisoExportacao.value = null
 
   iniciarCronometro()
   etapa.value = 'Lendo a planilha'
@@ -776,6 +798,7 @@ function removeFile() {
   sheetHeaders.value = []
 
   uploadStore.limpar()
+  avisoExportacao.value = null
 
   if (inputRef.value) {
     inputRef.value.value = ''
