@@ -50,7 +50,9 @@ def receber_etl(
     x_etl_key: str | None = Header(default=None, alias="X-ETL-Key"),
 ) -> dict[str, Any]:
     validar_chave_etl(x_etl_key)
-    estatisticas = processar_lote(payload.lote_id, payload.linhas)
+    estatisticas = processar_lote(
+        payload.lote_id, payload.linhas, recebidas=payload.recebidas
+    )
     return {
         "loteId": payload.lote_id,
         "estatisticas": estatisticas,

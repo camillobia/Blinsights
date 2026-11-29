@@ -20,11 +20,15 @@ def processar_lote(
     lote_id: int,
     dados_brutos: list[dict[str, Any]],
     engine=None,
+    recebidas: int | None = None,
 ) -> dict[str, Any]:
     banco = engine or get_engine()
     try:
         df_limpo, avisos = tratar(dados_brutos)
-        estatisticas = calcular(df_limpo, linhas_recebidas=len(dados_brutos))
+        if df_limpo.empty:
+            raise ValueError("Nenhuma linha válida para gravar: " + "; ".join(avisos))
+        total = max(recebidas or 0, len(dados_brutos))
+        estatisticas = calcular(df_limpo, linhas_recebidas=total)
         estatisticas["insights"] = gerar_insights(estatisticas)
         estatisticas["avisos"] = avisos
         salvar_dados(banco, lote_id, df_limpo, estatisticas)

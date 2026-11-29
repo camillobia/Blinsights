@@ -1,13 +1,23 @@
 import json
+import math
 import os
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pandas as pd
 from sqlalchemy import create_engine, text
 
 from api import saude, testar
 from banco import reservar_lote
+from limpeza import (
+    padronizar_segmento,
+    padronizar_servicos,
+    parse_data,
+    parse_numero,
+    titulo,
+    tratar,
+)
 from main import processar_json, processar_lote
 
 
@@ -72,6 +82,56 @@ class PipelineTest(unittest.TestCase):
             self.assertEqual(media, estatisticas["resumo"]["media"])
         finally:
             engine.dispose()
+
+
+class LimpezaTest(unittest.TestCase):
+    def test_nomes_mantem_preposicoes_em_minusculo(self):
+        self.assertEqual(titulo("  MARIA   DE SOUZA "), "Maria de Souza")
+        self.assertEqual(titulo("loja do bairro"), "Loja do Bairro")
+        self.assertEqual(titulo("de paula"), "De Paula")
+
+    def test_valores_em_varios_formatos(self):
+        self.assertEqual(parse_numero("R$ 1.850.000,50"), 1850000.5)
+        self.assertEqual(parse_numero("1.850.000"), 1850000.0)
+        self.assertEqual(parse_numero("1850000.50"), 1850000.5)
+        self.assertEqual(parse_numero(980000), 980000.0)
+        self.assertTrue(math.isnan(parse_numero("abc")))
+
+    def test_datas_iso_e_brasileira(self):
+        self.assertEqual(str(parse_data("2025-01-05").date()), "2025-01-05")
+        self.assertEqual(str(parse_data("05/01/2025").date()), "2025-01-05")
+        self.assertTrue(parse_data("31/02/2025") is pd.NaT)
+
+    def test_servicos_sem_repeticao_e_sinonimo_ti(self):
+        self.assertEqual(
+            padronizar_servicos(" Firewall ; ;Backup;firewall"), ["Firewall", "Backup"]
+        )
+        self.assertEqual(padronizar_segmento("TI"), "Tecnologia")
+
+    def test_descarta_linhas_invalidas(self):
+        linhas = amostra() + [
+            {**amostra()[0], "codigoCliente": "CTI001"},  # código duplicado
+            {**amostra()[0], "codigoCliente": "CTI009", "nivelCliente": "D"},
+            {**amostra()[0], "codigoCliente": "CTI010", "faturamentoAnual": "-5"},
+        ]
+        df, avisos = tratar(linhas)
+        self.assertEqual(len(df), 3)
+        self.assertEqual(sum(a.startswith("Linha descartada") for a in avisos), 3)
+
+
+class EstatisticasTest(unittest.TestCase):
+    def test_medidas_de_dispersao(self):
+        resumo = processar_json(amostra())["resumo"]
+        self.assertAlmostEqual(resumo["amplitude"], 1_320_000)
+        self.assertAlmostEqual(resumo["quartil1"], 1_415_000)
+        self.assertAlmostEqual(resumo["quartil3"], 2_075_000)
+        self.assertAlmostEqual(resumo["intervaloInterquartil"], 660_000)
+        self.assertAlmostEqual(resumo["coeficienteVariacao"], 39.24)
+
+    def test_correlacao_com_scipy(self):
+        correlacao = processar_json(amostra())["correlacao"]
+        self.assertIsNotNone(correlacao["pearson"])
+        self.assertIn("Correlação", correlacao["interpretacao"])
 
 
 if __name__ == "__main__":

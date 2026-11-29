@@ -61,17 +61,31 @@ public class ClienteValidacaoService {
             case "servicos", "serviços" -> "Serviços";
             case "saude", "saúde" -> "Saúde";
             case "educacao", "educação" -> "Educação";
-            case "tecnologia" -> "Tecnologia";
+            case "tecnologia", "ti" -> "Tecnologia";
             default -> segmento.isEmpty()
                     ? segmento
                     : segmento.substring(0, 1).toUpperCase(Locale.ROOT) + segmento.substring(1);
         };
     }
 
-    private String formatarNome(String nome) {
+    /** Preposições ficam em minúsculo no meio do nome: "MARIA DE SOUZA" -> "Maria de Souza". */
+    private static final Set<String> PREPOSICOES = Set.of("de", "da", "do", "das", "dos", "e");
 
-        return java.util.Arrays.stream(nome.trim().toLowerCase(Locale.ROOT).split("\\s+"))
-                .map(parte -> parte.substring(0, 1).toUpperCase(Locale.ROOT) + parte.substring(1))
-                .collect(java.util.stream.Collectors.joining(" "));
+    String formatarNome(String nome) {
+
+        String[] partes = nome.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        StringBuilder resultado = new StringBuilder();
+        for (int i = 0; i < partes.length; i++) {
+            String parte = partes[i];
+            if (i > 0) {
+                resultado.append(' ');
+            }
+            if (i > 0 && PREPOSICOES.contains(parte)) {
+                resultado.append(parte);
+            } else {
+                resultado.append(parte.substring(0, 1).toUpperCase(Locale.ROOT)).append(parte.substring(1));
+            }
+        }
+        return resultado.toString();
     }
 }

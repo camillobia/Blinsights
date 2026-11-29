@@ -52,6 +52,19 @@
           </article>
         </section>
 
+        <section v-if="dispersao.length" aria-labelledby="titulo-dispersao">
+          <h2 id="titulo-dispersao" class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Dispersão do faturamento
+          </h2>
+          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <article v-for="item in dispersao" :key="item.titulo" class="rounded-2xl bg-white p-5 shadow-sm">
+              <p class="text-sm font-medium text-slate-500">{{ item.titulo }}</p>
+              <p class="mt-2 text-xl font-extrabold text-slate-900">{{ item.valor }}</p>
+              <p v-if="item.ajuda" class="mt-1 text-xs text-slate-500">{{ item.ajuda }}</p>
+            </article>
+          </div>
+        </section>
+
         <section class="grid gap-5 lg:grid-cols-2">
           <article v-for="grafico in graficos" :key="grafico.titulo" class="rounded-2xl bg-white p-5 shadow-sm">
             <h2 class="mb-4 text-lg font-bold text-slate-800">{{ grafico.titulo }}</h2>
@@ -140,6 +153,36 @@ const indicadores = computed(() => {
     { titulo: 'Faturamento médio', valor: moeda(resumo.media) },
     { titulo: 'Mediana do faturamento', valor: moeda(resumo.mediana) }
   ]
+})
+
+const numero = (valor, casas = 2) => Number(valor).toLocaleString('pt-BR', {
+  minimumFractionDigits: casas,
+  maximumFractionDigits: casas
+})
+
+// Medidas de dispersão e correlação. Lotes antigos (antes desses cálculos) não têm os campos.
+const dispersao = computed(() => {
+  const resumo = estatisticas.value?.resumo
+  if (!resumo || resumo.quartil1 === undefined) return []
+
+  const itens = [
+    { titulo: 'Desvio padrão', valor: moeda(resumo.desvioPadrao), ajuda: 'Desvio padrão amostral' },
+    { titulo: 'Amplitude', valor: moeda(resumo.amplitude), ajuda: `De ${moeda(resumo.minimo)} a ${moeda(resumo.maximo)}` },
+    { titulo: 'Quartis (Q1 – Q3)', valor: `${moeda(resumo.quartil1)} – ${moeda(resumo.quartil3)}`, ajuda: `Intervalo interquartil: ${moeda(resumo.intervaloInterquartil)}` },
+    { titulo: 'Coeficiente de variação', valor: `${numero(resumo.coeficienteVariacao, 1)}%`, ajuda: 'Desvio padrão ÷ média' }
+  ]
+
+  const correlacao = estatisticas.value.correlacao
+  if (correlacao) {
+    itens.push({
+      titulo: 'Correlação serviços × faturamento',
+      valor: correlacao.pearson === null ? '—' : `Pearson ${numero(correlacao.pearson)}`,
+      ajuda: correlacao.spearman === null
+        ? correlacao.interpretacao
+        : `Spearman ${numero(correlacao.spearman)}. ${correlacao.interpretacao}`
+    })
+  }
+  return itens
 })
 
 const graficos = computed(() => {

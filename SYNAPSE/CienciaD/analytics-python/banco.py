@@ -201,7 +201,9 @@ def salvar_dados(
             "cidade": str(linha["cidade"]) or None,
             "uf": str(linha["uf"]) or None,
             "data_contratacao": _data(linha["data_contratacao"]),
-            "mes_contratacao": str(linha["mes_contratacao"]),
+            "mes_contratacao": None
+            if pd.isna(linha["mes_contratacao"])
+            else str(linha["mes_contratacao"]),
         }
         for _, linha in df_clientes.iterrows()
     ]
