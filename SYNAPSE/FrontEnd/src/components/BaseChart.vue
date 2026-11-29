@@ -58,7 +58,9 @@ function desenhar() {
         borderColor: '#0F6E56',
         borderWidth: props.tipo === 'line' ? 2 : 1,
         fill: false,
-        tension: 0.3
+        // Curva suave que não "passa" dos pontos (sem valores que não existem, como 0,97).
+        tension: 0.3,
+        cubicInterpolationMode: 'monotone'
       }]
     },
     options: {

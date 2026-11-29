@@ -327,7 +327,7 @@
                       class="px-4 py-3 text-left"
                       style="color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px"
                     >
-                      {{ row[header] ?? '-' }}
+                      {{ valorPrevia(header, row[header]) }}
                     </td>
                   </tr>
                 </tbody>
@@ -335,7 +335,7 @@
             </div>
 
             <div
-              v-if="sheetData.length > 8 || sheetHeaders.length > 10"
+              v-if="linhasExtras > 0 || sheetHeaders.length > 10"
               class="px-6 py-3"
               style="background:#F8FAFC;border-top:1px solid #E2E8F0"
             >
@@ -343,8 +343,8 @@
                 class="text-xs font-medium"
                 style="color:#94A3B8"
               >
-                <span v-if="sheetData.length > 8">
-                  + {{ sheetData.length - 8 }} linhas adicionais
+                <span v-if="linhasExtras > 0">
+                  + {{ linhasExtras }} {{ linhasExtras === 1 ? 'linha adicional' : 'linhas adicionais' }}
                 </span>
 
                 <span v-if="sheetHeaders.length > 10" class="ml-2">
@@ -514,6 +514,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUploadstore } from '../store/Uploadstore'
 import InnerShell from '../components/InnerShell.vue'
+import { converterData, converterFaturamento } from '../utils/planilha'
+import { baixarArquivo, gerarCsvRelatorio, nomeRelatorio } from '../utils/relatorio'
 
 const router = useRouter()
 const uploadStore = useUploadstore()
@@ -627,10 +629,41 @@ const actions = computed(() => [
   {
     label: 'Exportar relatório',
     icon: 'M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4',
-    active: processed.value,
-    onClick: () => {}
+    // Disponível assim que a planilha foi lida, mesmo que o servidor tenha recusado o envio.
+    active: !loading.value && uploadStore.totalLinhas > 0,
+    onClick: exportarRelatorio
   }
 ])
+
+// Baixa o relatório de validação (resumo + todas as ocorrências) em CSV.
+function exportarRelatorio() {
+  if (loading.value || !uploadStore.totalLinhas) return
+  const conteudo = gerarCsvRelatorio(uploadStore.erros, {
+    arquivo: uploadStore.nomeArquivo,
+    totalLinhas: uploadStore.totalLinhas,
+    validos: uploadStore.registrosValidos,
+    comErro: uploadStore.registrosComErro
+  })
+  baixarArquivo(nomeRelatorio(uploadStore.nomeArquivo), conteudo)
+}
+
+// Formata as células da prévia: datas do Excel em dd/mm/aaaa e faturamento em reais.
+function valorPrevia(coluna, valor) {
+  if (valor === null || valor === undefined || valor === '') return '-'
+  if (coluna === 'data_contratacao') {
+    const iso = converterData(valor)
+    return iso ? iso.split('-').reverse().join('/') : valor
+  }
+  if (coluna === 'faturamento_anual') {
+    const numero = converterFaturamento(valor)
+    return Number.isNaN(numero)
+      ? valor
+      : numero.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  }
+  return valor
+}
+
+const linhasExtras = computed(() => Math.max(0, uploadStore.totalLinhas - 8))
 
 function openFileDialog() {
   if (loading.value) return

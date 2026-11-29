@@ -50,6 +50,7 @@ Fonte **Inter** (Google Fonts). Paleta principal: azul-marinho `#0E1B30`, verde 
 | **Leitura e validação da planilha** | `/sidebar/upload` | Arrasta ou escolhe o arquivo; o navegador lê, padroniza e valida cada linha |
 | **Envio das linhas válidas** | `/sidebar/upload` | Logo após a leitura, só as linhas sem erro seguem para a API, com o nome do arquivo e o total de linhas |
 | **Relatório de validação** | `/sidebar/relatorio` | Vê quantas linhas foram lidas, quantas estão válidas, os tipos de erro e cada ocorrência por linha e coluna |
+| **Exportar relatório** | `/sidebar/upload` | Baixa o relatório de validação em CSV (resumo + todas as ocorrências), pronto para abrir no Excel |
 | **Dashboard** | `/sidebar/dashboard` | Indicadores, 5 gráficos, frases de análise e os maiores clientes; escolhe entre os lotes já processados |
 | **Gestão de contas** | `/admin/usuarios` | (só ADMIN) Aprova, bloqueia, promove a admin, rebaixa e exclui contas |
 
@@ -113,7 +114,8 @@ FrontEnd/
     ├── services/
     │   └── api.js           # instância do Axios, interceptadores e funções de cada rota
     ├── utils/
-    │   └── planilha.js      # conversão de datas e de valores em reais
+    │   ├── planilha.js      # conversão de datas e de valores em reais
+    │   └── relatorio.js     # geração e download do relatório de validação em CSV
     ├── views/               # telas (uma por rota)
     │   ├── Home.vue
     │   ├── Login.vue
@@ -183,17 +185,18 @@ Telas que só buscam e mostram dados (`Dashboard`, `AdminUsuarios`, `Cadastro`) 
 
 | Arquivo | O que faz |
 |---|---|
-| `views/Upload.vue` | Área de arrastar e soltar, etapas (enviar → ler → dashboard), cronômetro e mensagem da etapa atual, prévia das 10 primeiras linhas, erro do servidor e atalho para o dashboard |
+| `views/Upload.vue` | Área de arrastar e soltar, etapas (enviar → ler → dashboard), cronômetro e mensagem da etapa atual, prévia das 8 primeiras linhas (datas em `dd/mm/aaaa` e faturamento em reais), erro do servidor, atalho para o dashboard e botão **Exportar relatório** |
 | `views/Relatorio.vue` | Cartões (linhas lidas, válidas, com erro, ocorrências), erros por tipo e tabela com até 50 ocorrências |
 | `store/Uploadstore.js` | Lê o arquivo com SheetJS, padroniza, valida e envia as linhas válidas |
 | `utils/planilha.js` | `converterData()` (data do Excel, `dd/mm/aaaa`, `aaaa-mm-dd` → `AAAA-MM-DD`, recusando datas inexistentes) e `converterFaturamento()` (`R$ 1.850.000,50` → `1850000.5`) |
+| `utils/relatorio.js` | `gerarCsvRelatorio()` monta o CSV (separador `;` e UTF-8 com BOM, para o Excel em português abrir com acentos); `baixarArquivo()` dispara o download. O arquivo se chama `relatorio-<planilha>.csv` e fica disponível assim que a planilha é lida, mesmo que o servidor recuse o envio |
 
 ### Dashboard
 
 | Arquivo | O que faz |
 |---|---|
 | `views/Dashboard.vue` | Seletor de lote, 4 indicadores principais, indicadores de dispersão e correlação, 5 gráficos, frases de análise e tabela dos maiores faturamentos |
-| `components/BaseChart.vue` | Componente que envolve o Chart.js; redesenha quando os dados mudam e vira barra horizontal quando há mais de 6 rótulos |
+| `components/BaseChart.vue` | Componente que envolve o Chart.js; redesenha quando os dados mudam e vira barra horizontal quando há mais de 6 rótulos. Nos gráficos de linha, a curva é suave mas não passa dos pontos (`cubicInterpolationMode: 'monotone'`) |
 
 ### Administração
 
