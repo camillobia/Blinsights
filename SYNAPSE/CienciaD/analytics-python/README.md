@@ -283,7 +283,7 @@ Detalhes de implementação:
 |---|---|---|---|
 | `GET` | `/saude` (e `/`) | não | Health check: `{"status":"ok"}` |
 | `POST` | `/etl` | **sim** | Processa e **grava** um lote enviado pela API Java |
-| `POST` | `/testar` | **sim** | Processa uma lista de linhas e devolve as estatísticas **sem gravar** no banco |
+| `POST` | `/testar` | não | Processa uma lista de linhas e devolve as estatísticas **sem gravar** no banco (usada na demonstração pelo Swagger) |
 
 ### `POST /etl`
 
@@ -291,7 +291,8 @@ Detalhes de implementação:
 
 | Campo | Tipo | Regra | Descrição |
 |---|---|---|---|
-| `loteId` | inteiro | > 0 | Id do lote criado pelo Java em `upload_lote` |
+| `loteId` | inteiro (opcional) | > 0 | Id do lote criado pelo Java em `upload_lote`. Se omitido (teste pelo Swagger), o Python cria um lote novo |
+| `arquivoNome` | texto (opcional) | até 255 | Nome do lote criado quando `loteId` é omitido (padrão `teste-swagger`) |
 | `recebidas` | inteiro | ≥ 0 | Total de linhas da planilha original (vira `resumo.linhasRecebidas`) |
 | `linhas` | lista de objetos | ao menos 1 | Linhas validadas, com as chaves do `ClienteDTO` (`codigoCliente`, `nomeCliente`, `consultor`, `segmento`, `nivelCliente`, `faturamentoAnual`, `servicosContratados`, `dataContratacao`, `cidade`, `uf`) |
 
@@ -301,8 +302,9 @@ Detalhes de implementação:
 |---|---|
 | `200` | `{"loteId": 12, "estatisticas": {...}}` |
 | `401` | `X-ETL-Key` ausente ou diferente de `ETL_API_KEY` |
-| `422` | Corpo inválido (sem `loteId`, `loteId` ≤ 0, `linhas` vazia...) |
-| `500` | Falha no processamento (inclusive todas as linhas descartadas); o lote fica com status `ERRO` e o motivo |
+| `409` | O lote não existe ou já foi processado (nada é gravado e o lote não muda) |
+| `422` | Corpo inválido (`loteId` ≤ 0, `linhas` vazia...) ou todas as linhas descartadas (o lote fica com status `ERRO` e o motivo) |
+| `500` | Falha inesperada (ex.: banco fora do ar); o lote fica com status `ERRO` |
 | `503` | `ETL_API_KEY` não configurada no serviço Python |
 
 ### `POST /testar`
@@ -312,11 +314,10 @@ Recebe **a lista de linhas** direto (sem `loteId`) e devolve o mesmo JSON de est
 ```bash
 curl -X POST http://localhost:8000/testar \
      -H "Content-Type: application/json" \
-     -H "X-ETL-Key: SUA_CHAVE" \
      -d @amostras/clientes_exemplo.json
 ```
 
-Pelo Swagger (`/docs`): abra `POST /testar`, clique em **Try it out**, preencha o campo `X-ETL-Key` e cole o conteúdo de `amostras/clientes_exemplo.json`.
+Pelo Swagger (`/docs`): abra `POST /testar`, clique em **Try it out** e **Execute**. O exemplo já vem preenchido com 3 linhas válidas e 3 inválidas (nível `D`, faturamento negativo, código repetido); a resposta mostra as estatísticas e, em `avisos`, o motivo de cada descarte.
 
 ---
 
@@ -394,7 +395,10 @@ python main.py
 
 | Teste | O que verifica |
 |---|---|
-| `test_api_de_saude_e_teste_nao_persistente` | `/saude` responde `ok`; `/testar` com a chave certa processa 3 clientes |
+| `test_api_de_saude_e_teste_nao_persistente` | `/saude` responde `ok`; `/testar` processa 3 clientes sem gravar |
+| `test_etl_exige_chave` | Chave errada → `401` |
+| `test_nao_reprocessa_lote_inexistente_ou_ja_processado` | Lote inexistente ou já `PROCESSADO` é recusado e continua `PROCESSADO` |
+| `test_lote_sem_linhas_validas_fica_com_erro` | Sem nenhuma linha válida, o lote fica `ERRO` |
 | `test_processa_dados_para_o_contrato_do_dashboard` | Total de R$ 5.130.000, 3 segmentos, nível `A` em 1º, `Firewall` como serviço mais frequente, primeiro mês `2025-01`, `CTI003` como maior cliente e frases geradas |
 | `test_processa_e_persiste_lote_completo` | Lote termina `PROCESSADO`, com 3 clientes e 7 contratos gravados e a média salva no JSON igual à calculada |
 | `test_nomes_mantem_preposicoes_em_minusculo` | `Maria de Souza`, `Loja do Bairro`, `De Paula` |
@@ -405,4 +409,4 @@ python main.py
 | `test_medidas_de_dispersao` | Amplitude, Q1, Q3, intervalo interquartil e coeficiente de variação da amostra |
 | `test_correlacao_com_scipy` | Pearson calculado e interpretação gerada |
 
-Resultado atual: **10 testes, 0 falhas**.
+Resultado atual: **13 testes, 0 falhas**.

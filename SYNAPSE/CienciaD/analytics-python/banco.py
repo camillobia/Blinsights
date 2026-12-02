@@ -163,6 +163,17 @@ def reservar_lote(
         return int(resultado.inserted_primary_key[0])
 
 
+def status_lote(engine: Engine, lote_id: int) -> str | None:
+    """Status atual do lote, ou None se ele não existir."""
+    garantir_schema(engine)
+    with engine.connect() as conn:
+        return conn.execute(
+            upload_lote.select()
+            .with_only_columns(upload_lote.c.status)
+            .where(upload_lote.c.id == lote_id)
+        ).scalar_one_or_none()
+
+
 def marcar_erro(engine: Engine, lote_id: int, mensagem: str) -> None:
     garantir_schema(engine)
     with engine.begin() as conn:

@@ -103,7 +103,7 @@ flowchart LR
 **Regras da arquitetura**
 
 - O **front nunca acessa o banco** e nunca chama o Python. Toda requisição passa pela API Java, que confere o token.
-- O **Python não fica exposto ao usuário**. Ele só aceita `POST /etl` (e `/testar`) com o cabeçalho `X-ETL-Key` igual à chave combinada com o Java.
+- O **Python não fica exposto ao usuário**. A rota que grava no banco (`POST /etl`) só aceita o cabeçalho `X-ETL-Key` igual à chave combinada com o Java. A rota `/testar` é pública porque só calcula e não grava nada (serve para demonstrar o ETL no Swagger sem expor a chave).
 - Os dois serviços de back-end usam **o mesmo banco PostgreSQL**. As tabelas são criadas pelo `schema.sql` do Java toda vez que ele sobe (o script só usa `CREATE TABLE IF NOT EXISTS`, então pode rodar sempre). O Python também confere se as tabelas dele existem antes de gravar.
 - Senhas do banco, a chave do JWT e a chave do ETL ficam em **variáveis de ambiente** (`.env` local ou painel da nuvem), nunca no Git.
 
@@ -363,7 +363,7 @@ cd SYNAPSE/CienciaD/analytics-python
 python main.py
 ```
 
-Resultado atual: **Python 10 testes** e **Java 14 testes**, todos passando.
+Resultado atual: **Python 13 testes** e **Java 18 testes**, todos passando.
 
 Com a amostra [`amostras/clientes_exemplo.json`](SYNAPSE/CienciaD/analytics-python/amostras/clientes_exemplo.json) (3 clientes), o resultado esperado é:
 

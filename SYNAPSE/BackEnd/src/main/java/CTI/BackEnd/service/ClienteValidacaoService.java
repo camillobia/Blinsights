@@ -62,6 +62,8 @@ public class ClienteValidacaoService {
             case "saude", "saúde" -> "Saúde";
             case "educacao", "educação" -> "Educação";
             case "tecnologia", "ti" -> "Tecnologia";
+            case "financeiro" -> "Financeiro";
+            case "publico", "público" -> "Público";
             default -> segmento.isEmpty()
                     ? segmento
                     : segmento.substring(0, 1).toUpperCase(Locale.ROOT) + segmento.substring(1);

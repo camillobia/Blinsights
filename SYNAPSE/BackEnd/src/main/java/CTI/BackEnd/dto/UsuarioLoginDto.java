@@ -1,8 +1,13 @@
 package CTI.BackEnd.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public class UsuarioLoginDto {
 
+    @NotBlank(message = "O e-mail é obrigatório.")
     private String email;
+
+    @NotBlank(message = "A senha é obrigatória.")
     private String senha;
 
     public String getEmail() {

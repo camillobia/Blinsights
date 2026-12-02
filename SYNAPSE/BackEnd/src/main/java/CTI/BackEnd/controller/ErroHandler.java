@@ -1,11 +1,13 @@
 package CTI.BackEnd.controller;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -37,18 +39,29 @@ public class ErroHandler {
 
         Map<String, String> erros = new HashMap<>();
 
-        ex.getBeanResults()
+        // Erros de campo de cada cliente (@Valid ClienteDTO) e erros da lista inteira (@NotEmpty).
+        ex.getParameterValidationResults()
                 .forEach(resultado ->
-                        resultado.getFieldErrors()
+                        resultado.getResolvableErrors()
                                 .forEach(erro ->
                                         erros.put(
-                                                erro.getField(),
+                                                erro instanceof FieldError campo ? campo.getField() : "erro",
                                                 erro.getDefaultMessage()
                                         )
                                 )
                 );
 
         return ResponseEntity.badRequest().body(erros);
+    }
+
+    /** Erros lançados pelos services (ex.: falha no Python, nenhum lote processado). */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> tratarErroStatus(
+            ResponseStatusException ex) {
+
+        Map<String, String> erro = new HashMap<>();
+        erro.put("erro", ex.getReason() == null ? "Não foi possível concluir a operação." : ex.getReason());
+        return ResponseEntity.status(ex.getStatusCode()).body(erro);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

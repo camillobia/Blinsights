@@ -168,7 +168,7 @@ Base: `http://localhost:8080` (local) ou https://blinsights-api.onrender.com (pr
 |---|---|---|---|---|
 | `GET` | `/api/health` | Público | | `200 {"status":"ok"}` |
 | `POST` | `/api/auth/register` | Público | `{nome, email, senha, matricula?, turma?}` | `201` usuário criado como `PENDENTE` · `409` e-mail já cadastrado |
-| `POST` | `/api/auth/login` | Público | `{email, senha}` | `200 {id, nome, email, token, perfil, status}` · `401` e-mail ou senha errados, ou conta não aprovada |
+| `POST` | `/api/auth/login` | Público | `{email, senha}` | `200 {id, nome, email, token, perfil, status}` · `400` campo vazio · `401 {"erro"}` e-mail ou senha errados · `403 {"erro"}` conta pendente ou bloqueada |
 | `GET` | `/api/auth/me` | Logado | | `200` dados do dono do token (sem a senha) |
 | `GET` | `/api/admin/usuarios` | ADMIN | `?status=PENDENTE\|APROVADO\|BLOQUEADO` (opcional) | `200` lista de usuários |
 | `GET` | `/api/admin/usuarios/{id}` | ADMIN | | `200` usuário · `404` |
@@ -463,7 +463,7 @@ Os testes sobem a aplicação com **H2 em memória** (modo PostgreSQL), então n
 | `PythonEtlServiceTest` | Normalização da `ETL_URL` e mensagem clara para URL inválida |
 | `ClienteValidacaoServiceTest` | Padronização (`Maria de Souza`, `Indústria / Comércio`, nível e UF em maiúsculas), sinônimo `TI` e recusa de código duplicado |
 
-Resultado atual: **14 testes, 0 falhas**.
+Resultado atual: **18 testes, 0 falhas**. Os testes novos de `BackEndApplicationTests` cobrem: cadastro com campos vazios/e-mail inválido/senha curta (`400`) e e-mail repetido (`409`); senha gravada com hash BCrypt; login com campos vazios (`400`) e senha errada (`401`); upload sem token (`401`), lista vazia, nível/faturamento/UF inválidos, código duplicado e data fora do formato (`400`).
 
 ---
 

@@ -573,8 +573,14 @@ async function handleLogin() {
     await router.push('/sidebar/upload')
   } catch (erro) {
     const status = erro?.response?.status
-    if (status === 401) {
-      errorMessage.value = 'E-mail ou senha incorretos, ou a conta ainda não foi aprovada por um administrador.'
+    const mensagemServidor = erro?.response?.data?.erro
+    if (mensagemServidor) {
+      // 401: e-mail ou senha incorretos | 403: conta pendente ou bloqueada
+      errorMessage.value = mensagemServidor
+    } else if (status === 401) {
+      errorMessage.value = 'E-mail ou senha incorretos.'
+    } else if (status === 400) {
+      errorMessage.value = 'Preencha o e-mail e a senha.'
     } else if (!erro?.response) {
       errorMessage.value = 'Não foi possível falar com o servidor. Verifique se o backend está no ar.'
     } else {

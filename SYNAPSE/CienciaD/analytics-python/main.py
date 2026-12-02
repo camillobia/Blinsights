@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from analise import calcular
-from banco import get_engine, marcar_erro, salvar_dados
+from banco import get_engine, marcar_erro, salvar_dados, status_lote
 from insights import gerar_insights
 from limpeza import tratar
 
@@ -16,6 +16,10 @@ def processar_json(dados_brutos: list[dict[str, Any]]) -> dict[str, Any]:
     return estatisticas
 
 
+class LoteIndisponivel(Exception):
+    """O lote não existe ou já foi processado: nada é gravado e o lote não é alterado."""
+
+
 def processar_lote(
     lote_id: int,
     dados_brutos: list[dict[str, Any]],
@@ -23,6 +27,11 @@ def processar_lote(
     recebidas: int | None = None,
 ) -> dict[str, Any]:
     banco = engine or get_engine()
+    status = status_lote(banco, lote_id)
+    if status is None:
+        raise LoteIndisponivel(f"O lote {lote_id} não existe.")
+    if status != "PROCESSANDO":
+        raise LoteIndisponivel(f"O lote {lote_id} já está com status {status} e não pode ser reprocessado.")
     try:
         df_limpo, avisos = tratar(dados_brutos)
         if df_limpo.empty:

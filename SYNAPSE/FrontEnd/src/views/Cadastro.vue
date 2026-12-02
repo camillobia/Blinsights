@@ -43,9 +43,18 @@ async function cadastrar() {
     sucesso.value = 'Cadastro enviado. Aguarde a aprovação.'
     Object.assign(form, { nome: '', email: '', senha: '', matricula: '', turma: '' })
   } catch (e) {
-    erro.value = e.response?.status === 409
-      ? 'Já existe uma conta com este e-mail.'
-      : 'Não foi possível concluir o cadastro.'
+    const dados = e.response?.data
+    if (dados?.erro) {
+      // 409: e-mail já cadastrado
+      erro.value = dados.erro
+    } else if (e.response?.status === 400 && dados && typeof dados === 'object') {
+      // Bean Validation do Java: {"email": "Informe um e-mail válido.", ...}
+      erro.value = Object.values(dados).join(' ')
+    } else if (!e.response) {
+      erro.value = 'Não foi possível falar com o servidor. Tente novamente em instantes.'
+    } else {
+      erro.value = 'Não foi possível concluir o cadastro.'
+    }
   } finally {
     carregando.value = false
   }

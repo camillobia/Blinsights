@@ -90,11 +90,12 @@ class BackEndApplicationTests {
 				.andReturn().getResponse().getContentAsString();
 		String id = criado.replaceAll(".*\"id\":(\\d+).*", "$1");
 
-		// Pendente não entra.
+		// Pendente não entra: 403 com a mensagem de aprovação pendente.
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/login")
 						.contentType("application/json")
 						.content("{\"email\":\"novo@example.com\",\"senha\":\"segredo1\"}"))
-				.andExpect(MockMvcResultMatchers.status().isUnauthorized());
+				.andExpect(MockMvcResultMatchers.status().isForbidden())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").exists());
 
 		mockMvc.perform(MockMvcRequestBuilders.patch("/api/admin/usuarios/" + id + "/status")
 						.param("status", "APROVADO")
@@ -127,6 +128,119 @@ class BackEndApplicationTests {
 						.param("perfil", "USER")
 						.header("Authorization", "Bearer " + tokenAdmin))
 				.andExpect(MockMvcResultMatchers.status().isForbidden());
+	}
+
+	@Test
+	void cadastroValidaCamposObrigatoriosEFormato() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType("application/json")
+						.content("{}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.nome").exists())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.email").exists())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.senha").exists());
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType("application/json")
+						.content("{\"nome\":\"Teste\",\"email\":\"sem-arroba\",\"senha\":\"123\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.email").value("Informe um e-mail válido."))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.senha").exists());
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType("application/json")
+						.content("{\"nome\":\"Repetido\",\"email\":\"ADMIN@senai.com\",\"senha\":\"segredo1\"}"))
+				.andExpect(MockMvcResultMatchers.status().isConflict())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").value("Já existe uma conta com este e-mail."));
+	}
+
+	@Test
+	void senhaGravadaComHashBCrypt() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType("application/json")
+						.content("{\"nome\":\"Hash\",\"email\":\"hash@example.com\",\"senha\":\"segredo1\"}"))
+				.andExpect(MockMvcResultMatchers.status().isCreated())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.senha").doesNotExist());
+
+		String salva = jdbcTemplate.queryForObject(
+				"SELECT senha FROM usuario WHERE email = 'hash@example.com'", String.class);
+		org.junit.jupiter.api.Assertions.assertTrue(salva.startsWith("$2"));
+
+		// O próprio hash não serve como senha.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/login")
+						.contentType("application/json")
+						.content("{\"email\":\"admin@senai.com\",\"senha\":\"" + jdbcTemplate.queryForObject(
+								"SELECT senha FROM usuario WHERE email = 'admin@senai.com'", String.class) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isUnauthorized());
+	}
+
+	@Test
+	void loginValidaCamposESenhaErrada() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/login")
+						.contentType("application/json")
+						.content("{}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.email").exists())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.senha").exists());
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/login")
+						.contentType("application/json")
+						.content("{\"email\":\"admin@senai.com\",\"senha\":\"errada\"}"))
+				.andExpect(MockMvcResultMatchers.status().isUnauthorized())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").value("E-mail ou senha incorretos."));
+	}
+
+	@Test
+	void uploadValidaClientesNoServidor() throws Exception {
+		String token = tokenDe("comum@example.com", "USER");
+		String valido = """
+				{"codigoCliente":"CTI001","nomeCliente":"Empresa","consultor":"ana souza","segmento":"IND.",
+				 "nivelCliente":"A","faturamentoAnual":1000,"servicosContratados":"Firewall",
+				 "dataContratacao":"2025-01-15","cidade":"Campinas","uf":"SP"}""";
+
+		// Sem token: rota protegida.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/clientes/validar")
+						.contentType("application/json")
+						.content("[" + valido + "]"))
+				.andExpect(MockMvcResultMatchers.status().isUnauthorized());
+
+		// Lista vazia.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/clientes/validar")
+						.header("Authorization", "Bearer " + token)
+						.contentType("application/json")
+						.content("[]"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").value("Envie ao menos um cliente."));
+
+		// Campos obrigatórios e regras: nível D, faturamento negativo, UF com 3 letras.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/clientes/validar")
+						.header("Authorization", "Bearer " + token)
+						.contentType("application/json")
+						.content("""
+								[{"codigoCliente":"CTI002","nomeCliente":"","consultor":"x","segmento":"TI",
+								  "nivelCliente":"D","faturamentoAnual":-5,"servicosContratados":"Backup",
+								  "dataContratacao":"2025-01-15","uf":"SPX"}]"""))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.nomeCliente").value("O nome do cliente é obrigatório"))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.nivelCliente").value("O nível deve ser A, B ou C"))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.faturamentoAnual").value("O faturamento deve ser maior que zero"))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.uf").exists());
+
+		// Regra de negócio: código duplicado no mesmo envio.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/clientes/validar")
+						.header("Authorization", "Bearer " + token)
+						.contentType("application/json")
+						.content("[" + valido + "," + valido.replace("Empresa", "Outra") + "]"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").value("Código de cliente duplicado: CTI001"));
+
+		// Data fora do formato.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/clientes/validar")
+						.header("Authorization", "Bearer " + token)
+						.contentType("application/json")
+						.content("[" + valido.replace("2025-01-15", "31/02/2025") + "]"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.erro").exists());
 	}
 
 	private String loginToken(String email, String senha) throws Exception {

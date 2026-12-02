@@ -33,9 +33,53 @@ def amostra():
 class PipelineTest(unittest.TestCase):
     def test_api_de_saude_e_teste_nao_persistente(self):
         self.assertEqual(saude(), {"status": "ok"})
-        with patch.dict(os.environ, {"ETL_API_KEY": "chave-de-teste"}):
-            resultado = testar(amostra(), "chave-de-teste")
+        # /testar é público e não grava nada no banco.
+        resultado = testar(amostra())
         self.assertEqual(resultado["resumo"]["totalClientes"], 3)
+
+    def test_etl_exige_chave(self):
+        from fastapi import HTTPException
+        from api import validar_chave_etl
+        with patch.dict(os.environ, {"ETL_API_KEY": "chave-de-teste"}):
+            with self.assertRaises(HTTPException) as ctx:
+                validar_chave_etl("errada")
+            self.assertEqual(ctx.exception.status_code, 401)
+            validar_chave_etl("chave-de-teste")
+
+    def test_nao_reprocessa_lote_inexistente_ou_ja_processado(self):
+        from main import LoteIndisponivel
+        engine = create_engine("sqlite+pysqlite:///:memory:")
+        try:
+            with self.assertRaises(LoteIndisponivel):
+                processar_lote(999, amostra(), engine)
+
+            lote_id = reservar_lote(engine, "clientes.xlsx", 3, 3)
+            processar_lote(lote_id, amostra(), engine)
+            with self.assertRaises(LoteIndisponivel):
+                processar_lote(lote_id, amostra(), engine)
+
+            with engine.connect() as conn:
+                status = conn.execute(
+                    text("SELECT status FROM upload_lote WHERE id = :id"), {"id": lote_id}
+                ).scalar_one()
+            # O lote já processado continua PROCESSADO (não vira ERRO).
+            self.assertEqual(status, "PROCESSADO")
+        finally:
+            engine.dispose()
+
+    def test_lote_sem_linhas_validas_fica_com_erro(self):
+        engine = create_engine("sqlite+pysqlite:///:memory:")
+        try:
+            lote_id = reservar_lote(engine, "ruim.xlsx", 1, 1)
+            with self.assertRaises(ValueError):
+                processar_lote(lote_id, [{**amostra()[0], "nivelCliente": "Z"}], engine)
+            with engine.connect() as conn:
+                status = conn.execute(
+                    text("SELECT status FROM upload_lote WHERE id = :id"), {"id": lote_id}
+                ).scalar_one()
+            self.assertEqual(status, "ERRO")
+        finally:
+            engine.dispose()
 
     def test_processa_dados_para_o_contrato_do_dashboard(self):
         resultado = processar_json(amostra())

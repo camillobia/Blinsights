@@ -29,7 +29,10 @@ const SEGMENTOS = {
   'EDUCACAO': 'Educação',
   'EDUCAÇÃO': 'Educação',
   'SAUDE': 'Saúde',
-  'SAÚDE': 'Saúde'
+  'SAÚDE': 'Saúde',
+  'FINANCEIRO': 'Financeiro',
+  'PUBLICO': 'Público',
+  'PÚBLICO': 'Público'
 }
 
 const NIVEIS = ['A', 'B', 'C']

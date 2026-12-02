@@ -176,7 +176,7 @@ Telas que só buscam e mostram dados (`Dashboard`, `AdminUsuarios`, `Cadastro`) 
 
 | Arquivo | O que faz |
 |---|---|
-| `views/Login.vue` | Formulário de login; mensagens diferentes para senha errada/conta não aprovada (`401`) e servidor fora do ar |
+| `views/Login.vue` | Formulário de login; mostra a mensagem da API: senha errada (`401`), conta pendente ou bloqueada (`403`) e servidor fora do ar |
 | `views/Cadastro.vue` | Formulário de cadastro; avisa se o e-mail já existe (`409`) |
 | `store/Authstore.js` | `token`, `usuario`, `logado`, `ehAdmin`, `entrar()`, `sair()`; salva a sessão no `localStorage` |
 | `router/index.js` | Bloqueia telas internas sem login e a tela de admin para quem não é ADMIN |

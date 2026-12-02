@@ -52,22 +52,35 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
-    public Optional<Usuario> autenticar(String email, String senha) {
+    /** Usuário com e-mail e senha corretos, aprovado ou não. */
+    public Optional<Usuario> verificarSenha(String email, String senha) {
         if (email == null || email.isBlank() || senha == null) {
             return Optional.empty();
         }
-
         return usuarioRepository.findByEmailIgnoreCase(email.trim())
+                .filter(usuario -> senhaConfere(usuario, senha));
+    }
+
+    /** Login só é liberado para contas APROVADAS. */
+    public Optional<Usuario> autenticar(String email, String senha) {
+        return verificarSenha(email, senha)
                 .filter(usuario -> usuario.getStatus() == null
-                        || usuario.getStatus() == StatusUsuario.APROVADO)
-                .filter(usuario -> {
-                    if (senha.equals(usuario.getSenha())) {
-                        usuario.setSenha(passwordEncoder.encode(senha));
-                        usuarioRepository.save(usuario);
-                        return true;
-                    }
-                    return passwordEncoder.matches(senha, usuario.getSenha());
-                });
+                        || usuario.getStatus() == StatusUsuario.APROVADO);
+    }
+
+    private boolean senhaConfere(Usuario usuario, String senha) {
+        String salva = usuario.getSenha();
+        if (salva == null) {
+            return false;
+        }
+        // Contas antigas guardavam a senha sem hash: no primeiro login ela vira BCrypt.
+        // Um valor que já é hash BCrypt ("$2...") nunca é comparado como texto.
+        if (!salva.startsWith("$2") && senha.equals(salva)) {
+            usuario.setSenha(passwordEncoder.encode(senha));
+            usuarioRepository.save(usuario);
+            return true;
+        }
+        return passwordEncoder.matches(senha, salva);
     }
 
     public void deletar(Long id) {
